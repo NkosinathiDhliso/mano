@@ -37,7 +37,7 @@ and no licence has been chosen yet.
 Install a tagged version from this repository:
 
 ```bash
-npm install github:NkosinathiDhliso/mano#v0.2.0
+npm install github:NkosinathiDhliso/mano#v0.3.0
 ```
 
 The package is TypeScript source, so your bundler has to compile it. In Next.js, add
@@ -120,7 +120,8 @@ one script and two elements to every page:
 ```
 
 It has the same features as the React interface, except the docked field. The site still needs the
-endpoint from step 1, on the same origin.
+endpoint from step 1. If that is on another address, give its full URL in `endpoint` and list the
+site in `allowedOrigins`; the endpoint's host must also send CORS headers.
 
 | `<mano-mode>` attribute | Default | Purpose |
 | --- | --- | --- |
@@ -204,6 +205,8 @@ createManoHandler({
   the real cost, so questions asked at the same moment cannot pass the budget together. When it is
   reached, questions pause. The site, the forms and the Mano file keep working.
 - **If the store cannot be reached, questions are refused**, not answered uncounted.
+- **Azure.** Use `azureStore` with a Blob Storage container, and `azureVisitorAddress`. A ready-made
+  Azure Functions app is in [`azure/`](azure/README.md).
 - **Other hosts.** A store is two functions, `get` and `set`. `set` must write only when the stored
   tag has not changed. See `ManoStore`.
 - **Visitor addresses** are never stored. A code that changes every day is kept instead, and
@@ -261,4 +264,4 @@ Set any of these CSS custom properties above the components:
 - A browser extension, so a Mano file could fill forms on sites that do not have Mano.
 - A hosted copy of `mano.js`. For now each site builds and serves the file itself.
 - Other AI providers.
-- Ready-made stores for hosts other than Netlify.
+- Ready-made stores for hosts other than Netlify and Azure.

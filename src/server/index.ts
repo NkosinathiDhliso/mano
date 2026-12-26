@@ -1,5 +1,6 @@
 export { createManoHandler, type ManoHandlerConfig } from './handler';
 export { memoryStore, netlifyStore, type ManoStore } from './store';
+export { azureFunction, azureStore, azureVisitorAddress } from './azure';
 export type { BudgetOptions } from './budget';
 export type { BotCheck } from './guard';
 export { indexSite, extractPage, extractSections, type IndexOptions } from './indexer';

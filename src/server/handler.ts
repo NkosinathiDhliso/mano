@@ -7,7 +7,7 @@ import { buildSystemPrompt, fillTool, formMap, parseReply, sourceMap, type SiteI
 import { costOf, mostItCanCost, priceFor, reserve, settle, type BudgetOptions, type Reservation } from './budget';
 import { fromThisSite, passed, type BotCheck } from './guard';
 import { memoryStore, StoreError, type ManoStore } from './store';
-import { DEFAULT_LIMITS, visit, visitorAddress, type Limits } from './visitors';
+import { DEFAULT_LIMITS, network, visit, visitorAddress, type Limits } from './visitors';
 
 export type ManoHandlerConfig = {
   site: SiteIdentity;
@@ -149,7 +149,7 @@ export function createManoHandler(config: ManoHandlerConfig) {
     }
 
     const secret = process.env.ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_AUTH_TOKEN;
-    const address = (config.visitorAddress ?? visitorAddress)(req);
+    const address = network((config.visitorAddress ?? visitorAddress)(req));
     let verdict: Awaited<ReturnType<typeof visit>>;
     try {
       const passedCheck = Boolean(config.botCheck && parsed.check && (await passed(config.botCheck.secret, parsed.check, address)));

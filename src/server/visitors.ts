@@ -62,7 +62,11 @@ export function visitorAddress(req: Request): string {
       ? cloudflare
       : netlify
     : (cloudflare ?? req.headers.get('x-real-ip')?.trim() ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown');
-  // One IPv6 connection has billions of addresses, so the network part counts as the visitor.
+  return network(ip);
+}
+
+/** One IPv6 connection has billions of addresses, so its network part counts as the visitor. */
+export function network(ip: string): string {
   return v6(ip)?.map((g) => g.toString(16)).join(':') ?? ip;
 }
 
