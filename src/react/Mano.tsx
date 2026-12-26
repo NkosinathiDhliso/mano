@@ -16,6 +16,7 @@ import {
   saveDetails,
   type Details,
 } from '../details';
+import { postQuestion } from '../ask';
 import { mergeFilled } from '../fill';
 import { readValues } from '../preview';
 import type { ManoAttachment, ManoFill, ManoListedForm, ManoReply } from '../types';
@@ -50,7 +51,7 @@ export function Mano({
   savedDetails?: boolean;
 }) {
   const { on, setOn, endpoint, assistant, navigate } = useMano();
-  const fallbackError = `${assistant} could not answer just now. Please try again.`;
+  const fallbackError = 'That could not be answered just now. Please try again.';
   const [input, setInput] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
@@ -62,6 +63,7 @@ export function Mano({
   const [section, setSection] = useState<HTMLElement | null>(null);
   const detailsRef = useRef<Details>({});
   const noticeRead = useRef(!documents);
+  const checkRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const turnsRef = useRef<Turn[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -79,17 +81,16 @@ export function Mano({
       setNotice(false);
       setReading(doc !== null);
       try {
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const { ok, data } = await postQuestion(
+          endpoint,
+          {
             question: question || ATTACH_QUESTION,
             history: toHistory(turnsRef.current),
             ...(doc ? { document: { type: doc.type, data: doc.data } } : {}),
-          }),
-        });
-        const data = (await res.json().catch(() => null)) as (Partial<ManoReply> & { message?: string }) | null;
-        if (!res.ok || !data?.answer) {
+          },
+          checkRef.current,
+        );
+        if (!ok || !data?.answer) {
           setError(data?.message ?? fallbackError);
           setInput(question);
           return;
@@ -225,11 +226,11 @@ export function Mano({
     : speech.listening === 'dictate'
       ? 'Listening. Your words appear in the field.'
       : speech.listening === 'voice'
-        ? `Listening. ${assistant} will answer out loud.`
+        ? 'Listening. The answer will be read out loud.'
         : busy
           ? reading
-            ? `${assistant} is reading your document.`
-            : `${assistant} is finding the answer.`
+            ? 'Reading your document.'
+            : 'Finding the answer.'
           : speech.speaking
             ? 'Reading the answer aloud.'
             : info;
@@ -282,7 +283,7 @@ export function Mano({
 
   return (
     <section
-      aria-label={`Ask ${assistant}`}
+      aria-label="Ask a question"
       className={`${on ? styles.root_on : styles.root_docked} ${on && turns.length ? styles.root_thread : ''}`}
     >
       <div className={styles.inner}>
@@ -299,7 +300,7 @@ export function Mano({
             ref={inputRef}
             className={styles.input}
             type="text"
-            aria-label={`Ask ${assistant}`}
+            aria-label="Ask a question"
             placeholder={speech.listening ? 'Listening...' : undefined}
             autoComplete="off"
             maxLength={MAX_QUESTION}
@@ -311,7 +312,7 @@ export function Mano({
               <button
                 type="button"
                 className={styles.icon}
-                aria-label={documents ? 'Attach a document to fill in a form' : 'Attach your Mano file'}
+                aria-label={documents ? 'Attach a document to fill in a form' : 'Attach your saved details'}
                 aria-expanded={notice}
                 disabled={busy}
                 onClick={() => (noticeRead.current ? chooseFile() : setNotice(!notice))}
@@ -352,7 +353,7 @@ export function Mano({
               type="button"
               className={`${styles.icon} ${speech.listening === 'voice' ? styles.icon_active : ''}`}
               aria-pressed={speech.listening === 'voice'}
-              aria-label={speech.listening === 'voice' ? 'Stop voice conversation' : `Talk with ${assistant}`}
+              aria-label={speech.listening === 'voice' ? 'Stop voice conversation' : 'Ask by voice'}
               disabled={busy}
               onClick={() => startListening('voice')}
             >
@@ -386,6 +387,7 @@ export function Mano({
           </div>
         ) : null}
 
+        <div ref={checkRef} className={styles.check} />
         <div className={styles.below}>
           <p className={`${styles.status} ${error ? styles.status_error : ''}`} role="status">
             {status}

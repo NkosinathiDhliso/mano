@@ -285,3 +285,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Cloudflare's bot check, when one is needed. Empty the rest of the time. */
+.check {
+  display: flex;
+  justify-content: center;
+}

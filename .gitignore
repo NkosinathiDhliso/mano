@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.test/
 *.tsbuildinfo
 *.log
 .DS_Store

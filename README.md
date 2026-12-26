@@ -37,7 +37,7 @@ and no licence has been chosen yet.
 Install a tagged version from this repository:
 
 ```bash
-npm install github:NkosinathiDhliso/mano#v0.1.0
+npm install github:NkosinathiDhliso/mano#v0.2.0
 ```
 
 The package is TypeScript source, so your bundler has to compile it. In Next.js, add
@@ -132,7 +132,8 @@ endpoint from step 1, on the same origin.
 
 - `data-mano-site` on any other element hides it too. An element that contains the switch or the
   field is never hidden, so keep both outside `main`.
-- `<mano-toggle label="...">` changes the switch's text.
+- The switch shows no text. `<mano-toggle label="...">` changes what screen readers say and what
+  shows when the pointer rests on it.
 - `<mano-mode>` sends two events. `mano-change` has `detail.on`. `mano-navigate` has
   `detail.href`; call `preventDefault()` on it to use your own router.
 - Styles are kept inside the elements, so the site's CSS and Mano's do not affect each other. A
@@ -172,7 +173,48 @@ Fields are matched by their `autocomplete` attribute first, then by an English l
 On a site in another language, set `autocomplete` on your fields; it helps browsers and screen
 readers too. Fields that already hold something are left alone.
 
-### 6. Theme
+### 6. Spending and abuse
+
+Set a budget before you switch the AI on. Each site uses its own API key and pays only for its own
+visitors.
+
+```ts
+import { getStore } from '@netlify/blobs';
+import { createManoHandler, netlifyStore } from '@rulerev/mano/server';
+
+createManoHandler({
+  // ...
+  budget: { monthlyUsd: 80 },
+  store: netlifyStore(() => getStore({ name: 'mano', consistency: 'strong' })),
+});
+```
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `budget.monthlyUsd` | no budget | The most to spend in a calendar month (UTC) |
+| `budget.dailyUsd` | a tenth of the month | So one bad day cannot use up the month |
+| `budget.price` | Anthropic's list price | US dollars per million tokens, for a model Mano has no price for |
+| `store` | server memory | Where counts are kept. Serverless hosts need a shared one |
+| `limits` | 8 a minute, 40 a day per visitor, 1,500 a day in total | Question limits |
+| `botCheck` | none | Cloudflare Turnstile: `{ siteKey, secret, after }` |
+| `allowedOrigins` | the site itself | Other sites that may use the endpoint |
+| `visitorAddress` | Netlify, Cloudflare and common proxy headers | A function that returns the visitor's address |
+
+- **The budget.** The most a question can cost is set aside before it is sent, then replaced with
+  the real cost, so questions asked at the same moment cannot pass the budget together. When it is
+  reached, questions pause. The site, the forms and the Mano file keep working.
+- **If the store cannot be reached, questions are refused**, not answered uncounted.
+- **Other hosts.** A store is two functions, `get` and `set`. `set` must write only when the stored
+  tag has not changed. See `ManoStore`.
+- **Visitor addresses** are never stored. A code that changes every day is kept instead, and
+  replaced once the next day's visitors arrive.
+- **The bot check** loads a script from Cloudflare, only when it is needed: after 5 questions in a
+  day (`after`), and before a first document. A content security policy must allow
+  `https://challenges.cloudflare.com` in `script-src` and `frame-src`.
+- **The same-site check** stops other websites from using your endpoint. A script can fake it,
+  which is what the limits and the budget are for.
+
+### 7. Theme
 
 Set any of these CSS custom properties above the components:
 
@@ -183,8 +225,10 @@ Set any of these CSS custom properties above the components:
 
 - **Answers are statements by your organisation.** Mano is told to say when the site does not cover
   a question and never to invent prices, timelines or guarantees. Test it on your own content.
-- **The rate limit is not a spending cap.** It is held in server memory, so on serverless hosting
-  it only slows abuse. Set a spend limit on the API key.
+- **Set a spend limit in the Anthropic Console too.** Mano's budget works from list prices and
+  counts only this site. Anthropic's own limit is the backstop. Use a separate API key for Mano.
+- **Someone determined can still use up a day's budget**, which pauses questions until the next
+  day. It cannot cost more than that.
 - **Privacy.** Questions are sent to Anthropic. Voice input uses the browser's speech recognition,
   which in Chrome sends audio to Google. Say so in your privacy notice.
 - **Voice support varies.** Browsers without speech recognition (Firefox) get typing only. Speech
@@ -217,4 +261,4 @@ Set any of these CSS custom properties above the components:
 - A browser extension, so a Mano file could fill forms on sites that do not have Mano.
 - A hosted copy of `mano.js`. For now each site builds and serves the file itself.
 - Other AI providers.
-- A shared store for rate limiting.
+- Ready-made stores for hosts other than Netlify.

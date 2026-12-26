@@ -27,6 +27,8 @@ import {
   saveDetails,
   type Details,
 } from '../details';
+import { TOGGLE_LABEL } from '../labels';
+import { postQuestion } from '../ask';
 import { mergeFilled } from '../fill';
 import { createSpeech, type ListenMode, type Speech } from '../speech';
 import type { ManoAttachment, ManoFill, ManoListedForm, ManoReply, ManoSource } from '../types';
@@ -126,13 +128,12 @@ class ManoToggle extends HTMLElement {
 
   private render() {
     if (!this.button) return;
-    const assistant = document.querySelector('mano-mode')?.getAttribute('assistant') || 'Mano';
-    const text = this.getAttribute('label') || `${assistant} mode`;
+    const text = this.getAttribute('label') || TOGGLE_LABEL;
     this.button.setAttribute('aria-checked', String(on));
     this.button.setAttribute('aria-label', text);
+    this.button.title = text;
     const track = el('span', { class: on ? 'track track_on' : 'track', 'aria-hidden': 'true' }, el('span', { class: 'knob' }));
-    if (on) this.button.replaceChildren(track);
-    else this.button.replaceChildren(el('span', { class: 'label' }, text), track, el('span', { class: 'state' }, 'Off'));
+    this.button.replaceChildren(track);
   }
 }
 
@@ -206,7 +207,7 @@ class ManoMode extends HTMLElement {
 
   private build() {
     const root = this.attachShadow({ mode: 'open' });
-    const label = `Ask ${this.assistant}`;
+    const label = 'Ask a question';
 
     this.input = el('input', {
       class: 'input',
@@ -220,7 +221,7 @@ class ManoMode extends HTMLElement {
     const documents = this.hasAttribute('documents');
     const savedDetails = this.hasAttribute('saved-details');
     this.noticeRead = !documents;
-    this.clip.setAttribute('aria-label', documents ? 'Attach a document to fill in a form' : 'Attach your Mano file');
+    this.clip.setAttribute('aria-label', documents ? 'Attach a document to fill in a form' : 'Attach your saved details');
     this.clip.addEventListener('click', () => {
       if (this.noticeRead) this.chooseFile();
       else this.showNotice(this.notice.hidden);
@@ -267,7 +268,7 @@ class ManoMode extends HTMLElement {
     this.section = el(
       'section',
       { 'aria-label': label, class: 'root_on' },
-      el('div', { class: 'inner' }, form, this.notice, this.attached, el('div', { class: 'below' }, this.status), this.thread),
+      el('div', { class: 'inner' }, form, this.notice, this.attached, el('div', { class: 'check' }, el('slot', { name: 'check' })), el('div', { class: 'below' }, this.status), this.thread),
       this.footnote,
     );
     root.append(el('style', {}, `${HOST_CSS} ${MANO_CSS}`), this.section);
@@ -416,7 +417,7 @@ class ManoMode extends HTMLElement {
   private async ask(raw: string, readAloud: boolean, doc: ManoAttachment | null = null) {
     const question = raw.trim().slice(0, MAX_QUESTION);
     if (!question && !doc) return;
-    const fallback = `${this.assistant} could not answer just now. Please try again.`;
+    const fallback = 'That could not be answered just now. Please try again.';
     this.busy = true;
     this.reading = doc !== null;
     this.showNotice(false);
@@ -425,17 +426,17 @@ class ManoMode extends HTMLElement {
     this.input.value = '';
     this.update();
     try {
-      const res = await fetch(this.endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const { ok, data } = await postQuestion(
+        this.endpoint,
+        {
           question: question || ATTACH_QUESTION,
           history: toHistory(this.turns),
           ...(doc ? { document: { type: doc.type, data: doc.data } } : {}),
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as (Partial<ManoReply> & { message?: string }) | null;
-      if (!res.ok || !data?.answer) {
+        },
+        // Outside the shadow root, where Cloudflare's script can find it, and shown through the slot.
+        this,
+      );
+      if (!ok || !data?.answer) {
         this.error = data?.message ?? fallback;
         this.input.value = question;
         return;
@@ -477,7 +478,7 @@ class ManoMode extends HTMLElement {
     const dictating = speech.listening === 'dictate';
     const talking = speech.listening === 'voice';
     press(this.mic, dictating, dictating ? 'Stop dictating' : 'Dictate your question');
-    press(this.voice, talking, talking ? 'Stop voice conversation' : `Talk with ${assistant}`);
+    press(this.voice, talking, talking ? 'Stop voice conversation' : 'Ask by voice');
     this.mic.hidden = !speech.canListen;
     this.voice.hidden = showSend;
     this.send.hidden = !showSend;
@@ -490,11 +491,11 @@ class ManoMode extends HTMLElement {
       : dictating
         ? 'Listening. Your words appear in the field.'
         : talking
-          ? `Listening. ${assistant} will answer out loud.`
+          ? 'Listening. The answer will be read out loud.'
           : this.busy
             ? this.reading
-              ? `${assistant} is reading your document.`
-              : `${assistant} is finding the answer.`
+              ? 'Reading your document.'
+              : 'Finding the answer.'
             : speech.speaking
               ? 'Reading the answer aloud.'
               : this.info;

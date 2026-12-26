@@ -1,7 +1,6 @@
 .toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   min-height: 36px;
   padding: 4px 10px;
   border: 0;
@@ -16,16 +15,6 @@
 .toggle:focus-visible {
   outline: 3px solid var(--mano-accent, #1f3d5c);
   outline-offset: 2px;
-}
-
-.label {
-  font-weight: 500;
-}
-
-.state {
-  min-width: 22px;
-  text-align: left;
-  opacity: 0.8;
 }
 
 .track {

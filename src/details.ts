@@ -49,8 +49,8 @@ export const DETAILS_FILE = 'mano-details.json';
 export const DETAILS_ACCEPT = 'application/json,.json';
 /** Stands in for the visitor's message when a Mano file was used. */
 export const DETAILS_QUESTION = 'I filled in the form from my saved details.';
-export const DETAILS_NOTICE = 'A Mano file stays on your device.';
-export const DETAILS_SAVED = `Saved as ${DETAILS_FILE}. Attach it on any site with Mano. Anyone who opens the file can read it, so keep it private.`;
+export const DETAILS_NOTICE = 'A file of saved details stays on your device.';
+export const DETAILS_SAVED = `Saved as ${DETAILS_FILE}. Attach it next time to fill in a form. Anyone who opens the file can read it, so keep it private.`;
 
 function plain(text: string): string {
   return text
@@ -95,7 +95,7 @@ function clean(raw: unknown): Details {
 }
 
 export async function readDetails(file: File): Promise<Details> {
-  const wrong = new AttachmentError('That is not a Mano file.');
+  const wrong = new AttachmentError('That is not a file of saved details.');
   if (file.size > MAX_FILE) throw wrong;
   let data: { mano?: unknown; details?: unknown } | null;
   try {
@@ -105,7 +105,7 @@ export async function readDetails(file: File): Promise<Details> {
   }
   if (data?.mano !== 1) throw wrong;
   const details = clean(data.details);
-  if (!Object.keys(details).length) throw new AttachmentError('That Mano file has no details in it.');
+  if (!Object.keys(details).length) throw new AttachmentError('That file has no details in it.');
   return details;
 }
 
@@ -167,7 +167,7 @@ export function fillFromDetails(
   const fill = checkFill(form, values) ?? undefined;
   const done = new Set([...Object.keys(current), ...(fill?.fields.map((f) => f.name) ?? [])]);
   const missing = form.fields.filter((f) => f.required && !done.has(f.name)).map((f) => shown(f.label));
-  const first = fill ? 'I filled in what your Mano file has.' : 'Your Mano file has nothing new for this form.';
+  const first = fill ? 'I filled in your saved details.' : 'Your saved details have nothing new for this form.';
   return { answer: missing.length ? `${first} Still needed: ${missing.join(', ')}.` : `${first} Please check it before you send it.`, fill };
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "@rulerev/mano",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Mano mode: a switch that hides a website and answers visitors' questions from its own published pages.",
   "license": "UNLICENSED",
@@ -21,7 +21,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build:element": "esbuild src/element/index.ts --bundle --format=iife --minify --target=es2020 --loader:.css=text --loader:.module.css=text --outfile=dist/mano.js"
+    "build:element": "esbuild src/element/index.ts --bundle --format=iife --minify --target=es2020 --loader:.css=text --loader:.module.css=text --outfile=dist/mano.js",
+    "test": "esbuild test/*.test.ts --bundle --platform=node --outdir=.test --out-extension:.js=.cjs --log-level=warning && node --test .test/*.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",

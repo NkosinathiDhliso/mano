@@ -37,7 +37,12 @@ export type ManoFill = { fields: { name: string; label: string; value: string }[
 export type ManoAttachment = { name: string; type: string; data: string };
 
 /** What the endpoint returns when it cannot answer. `message` is safe to show to the visitor. */
-export type ManoError = { error: 'bad_request' | 'bad_document' | 'not_configured' | 'rate_limited' | 'unavailable'; message: string };
+export type ManoError = {
+  error: 'bad_request' | 'bad_document' | 'not_configured' | 'rate_limited' | 'paused' | 'check' | 'unavailable';
+  message: string;
+  /** With `check`: the public key for the bot check the visitor has to pass. */
+  siteKey?: string;
+};
 
 /** One addressable part of a page, as the indexer found it. */
 export type ManoSection = { id: string | null; heading: string; text: string; forms?: ManoForm[] };
