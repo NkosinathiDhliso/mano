@@ -22,6 +22,9 @@ param monthlyUsd string = '10'
 param model string = 'claude-haiku-5-5'
 param documents bool = false
 
+@description('Starter programme: the most all sponsored sites together can spend in a month, in US dollars. 0 turns it off.')
+param programmeUsd string = '0'
+
 var suffix = uniqueString(resourceGroup().id)
 var storeName = toLower('${name}${suffix}')
 var publicName = toLower('${name}js${take(suffix, 11)}')
@@ -150,10 +153,6 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
     siteConfig: {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
-      cors: {
-        allowedOrigins: concat([siteOrigin], otherOrigins)
-        supportCredentials: false
-      }
       appSettings: [
         { name: 'AzureWebJobsStorage__accountName', value: store.name }
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: insights.properties.ConnectionString }
@@ -166,6 +165,7 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'MANO_SITE_ABOUT', value: siteAbout }
         { name: 'MANO_CONTACT_PATH', value: contactPath }
         { name: 'MANO_MONTHLY_USD', value: monthlyUsd }
+        { name: 'MANO_PROGRAMME_USD', value: programmeUsd }
         { name: 'MANO_DOCUMENTS', value: documents ? 'on' : 'off' }
       ]
     }
@@ -193,6 +193,7 @@ resource vaultRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 output endpoint string = 'https://${app.properties.defaultHostName}/api/mano'
+output storeUrl string = '${store.properties.primaryEndpoints.blob}mano'
 output appName string = app.name
 output vaultName string = vault.name
 output publicAccount string = publicFiles.name

@@ -4,7 +4,7 @@ import type { ManoError, ManoListedForm, ManoPage, ManoReply } from '../types';
 import { DOCUMENT_DEFAULTS, documentBlock, readDocument, type DocumentOptions, type ManoDocument } from './document';
 import { indexSite, type IndexOptions } from './indexer';
 import { buildSystemPrompt, fillTool, formMap, parseReply, sourceMap, type SiteIdentity } from './prompt';
-import { costOf, mostItCanCost, priceFor, reserve, settle, type BudgetOptions, type Reservation } from './budget';
+import { costOf, mostItCanCost, priceFor, reserve, settle, type Allowance, type BudgetOptions, type Reservation } from './budget';
 import { fromThisSite, passed, type BotCheck } from './guard';
 import { memoryStore, StoreError, type ManoStore } from './store';
 import { DEFAULT_LIMITS, network, visit, visitorAddress, type Limits } from './visitors';
@@ -60,6 +60,11 @@ function json(body: ManoReply | ManoError | { forms: ManoListedForm[] }, status 
  * visitor and does not use the AI, so it works without an API key.
  */
 export function createManoHandler(config: ManoHandlerConfig) {
+  return buildHandler(config);
+}
+
+/** `shared` replaces the site's own budget when several sites draw on one account. */
+export function buildHandler(config: ManoHandlerConfig, shared?: { allowances: Allowance[]; salt: string }) {
   const maxQuestion = config.maxQuestionLength ?? 500;
   const refreshMs = (config.refreshMinutes ?? 10) * 60_000;
   const limits = { ...DEFAULT_LIMITS, ...config.limits };
@@ -72,6 +77,20 @@ export function createManoHandler(config: ManoHandlerConfig) {
   const maxDocBytes = docOptions?.maxBytes ?? DOCUMENT_DEFAULTS.maxBytes;
   const maxDocTokens = docOptions?.maxTokens ?? DOCUMENT_DEFAULTS.maxTokens;
   const docLimits = { ...DOCUMENT_DEFAULTS.limits, ...docOptions?.limits };
+  const priced = Boolean(config.budget || shared);
+  const allowances = shared?.allowances ?? [
+    {
+      store,
+      key: () => 'ledger',
+      limits: {
+        monthlyUsd,
+        dailyUsd,
+        questionsPerMonth: Infinity,
+        questionsPerDay: limits.globalPerDay,
+        documentsPerDay: docLimits.globalPerDay,
+      },
+    },
+  ];
   // The encoded document plus room for the question and history.
   const maxBody = (docOptions ? Math.ceil(maxDocBytes / 3) * 4 : 0) + 64_000;
   const contact = config.site.contactPath ? ' Please use the contact page.' : '';
@@ -156,7 +175,7 @@ export function createManoHandler(config: ManoHandlerConfig) {
       verdict = await visit(
         store,
         { limits, documents: docLimits, checkAfter: config.botCheck ? (config.botCheck.after ?? 5) : null },
-        { address, secret: secret ?? fallbackSecret, isDocument: document !== null, passedCheck },
+        { address, secret: `${secret ?? fallbackSecret}${shared?.salt ?? ''}`, isDocument: document !== null, passedCheck },
       );
     } catch (error) {
       console.error(`Mano: the store failed, so the question was refused (${error instanceof Error ? error.message : 'unknown'})`);
@@ -174,7 +193,7 @@ export function createManoHandler(config: ManoHandlerConfig) {
     if (!secret) {
       return json({ error: 'not_configured', message: `Questions are not switched on yet.${contact}` }, 503);
     }
-    if (config.budget && !price) {
+    if (priced && !price) {
       console.error(`Mano: no price is known for ${config.model}. Set budget.price; until then questions are refused.`);
       return paused();
     }
@@ -208,13 +227,15 @@ export function createManoHandler(config: ManoHandlerConfig) {
     let documentTokens = 0;
     let held: Reservation | null = null;
     /** Swap what was set aside for the real cost. If that fails it stays set aside, which errs on the safe side. */
-    const pay = async (usd: number) => {
+    const pay = async (usd: number | null) => {
       if (!held) return;
       const reservation = held;
       held = null;
       try {
-        const spent = await settle(store, reservation, usd);
-        if (spent >= monthlyUsd * 0.8) console.warn(`Mano: $${spent.toFixed(2)} of the $${monthlyUsd} monthly budget is used`);
+        const spent = await settle(reservation, usd);
+        allowances.forEach(({ limits: { monthlyUsd: most } }, i) => {
+          if (spent[i] >= most * 0.8) console.warn(`Mano: ${config.site.name}: $${spent[i].toFixed(2)} of a $${most} monthly budget is used`);
+        });
       } catch {
         console.error('Mano: a cost could not be recorded');
       }
@@ -236,9 +257,8 @@ export function createManoHandler(config: ManoHandlerConfig) {
       }
       const chars = system.length + JSON.stringify(tools).length + parsed.question.length + parsed.history.reduce((n, t) => n + t.q.length + t.a.length, 0);
       held = await reserve(
-        store,
-        { monthlyUsd, dailyUsd, questionsPerDay: limits.globalPerDay, documentsPerDay: docLimits.globalPerDay },
-        config.budget && price ? mostItCanCost(price, chars, documentTokens, maxOutput) : 0,
+        allowances,
+        priced && price ? mostItCanCost(price, chars, documentTokens, maxOutput) : 0,
         block !== null,
       );
       if (!held) {
@@ -255,7 +275,7 @@ export function createManoHandler(config: ManoHandlerConfig) {
         ...(tools.length ? { tools } : {}),
         messages,
       });
-      if (config.budget && price) await pay(costOf(price, response.usage));
+      if (priced && price) await pay(costOf(price, response.usage));
       if (response.stop_reason === 'refusal') {
         return document ? json({ error: 'bad_document', message: 'That document could not be used. Please type your details.' }, 422) : json(notCovered);
       }
@@ -283,7 +303,7 @@ export function createManoHandler(config: ManoHandlerConfig) {
     } catch (error) {
       // An error the API answered with costs nothing. After a lost connection
       // the cost is unknown, so what was set aside stays counted.
-      if (error instanceof Anthropic.APIError && error.status) await pay(0);
+      if (error instanceof Anthropic.APIError && error.status) await pay(null);
       if (error instanceof StoreError) {
         console.error(`Mano: the store failed, so the question was refused (${error.message})`);
         return paused();

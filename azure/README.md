@@ -47,7 +47,7 @@ az functionapp deployment source config-zip --resource-group mano-prod --name <a
 
 ```bash
 npm run build:element && az storage blob upload --auth-mode login --account-name <publicAccount> \
-  --container-name mano --name 0.3.0/mano.js --file dist/mano.js --overwrite false \
+  --container-name mano --name 0.4.0/mano.js --file dist/mano.js --overwrite false \
   --content-type "text/javascript; charset=utf-8" \
   --content-cache-control "public, max-age=31536000, immutable"
 ```
@@ -58,7 +58,7 @@ change a site that already uses it.
 ## Add it to the site
 
 ```html
-<script src="<scriptBase>/0.3.0/mano.js" defer></script>
+<script src="<scriptBase>/0.4.0/mano.js" defer></script>
 <mano-toggle></mano-toggle>
 <mano-mode endpoint="<endpoint>"></mano-mode>
 ```
@@ -84,10 +84,55 @@ The site has to allow Mano in its security headers:
 | `monthlyUsd` | 10. A tenth of it is the most in one day |
 | `model` | `claude-haiku-5-5` |
 | `documents` | off |
+| `programmeUsd` | 0, which is off. See below |
 
 For the bot check, add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to the function app.
 Settings added by hand are removed by the next Bicep deployment, so add them to `main.bicep` to
 keep them.
+
+## Starter programme
+
+One deployment can also answer for other organisations that have no AI budget yet. Each approved
+site gets a fixed allowance, paid from the deployment's own Anthropic key, which the site never
+sees. Turn it on by deploying with `programmeUsd=50`: the most all sponsored sites together can
+spend in a month.
+
+To manage sites, sign in with `az login`. You need the Storage Blob Data Contributor role on the
+private storage account. Set the deployment's `storeUrl` output first:
+
+```bash
+export MANO_STORE_URL=<storeUrl>
+```
+
+```bash
+npm run sites -- add green-door --name "Green Door" --origin https://greendoor.org --origin https://www.greendoor.org --contact /contact
+```
+
+| Command | What it does |
+| --- | --- |
+| `add <id>` | Approves a site. Default: 1,000 questions or $2 a month, for 3 months |
+| `list` | Shows this month's use |
+| `usage` | Writes `mano-usage.html`. Add `--month 2027-01` for an earlier month |
+| `pause <id>`, `resume <id>` | Stops or restarts questions, within a minute |
+| `renew <id>` | Extends from today. `--questions` and `--usd` change the allowance |
+
+The first `--origin` is the address Mano reads the site from. The site adds Mano as above, with its
+id at the end of the endpoint:
+
+```html
+<mano-mode endpoint="<endpoint>/green-door"></mano-mode>
+```
+
+- **Allowances.** Questions pause when a site reaches its number of questions or its cost, whichever
+  comes first, or its last day. A fifth of the month is the most in one day. The switch and saved
+  details keep working.
+- **Documents** are off for sponsored sites, because they cost about ten times as much.
+- **Privacy.** Only counts and costs are kept, never questions or answers. Visitor codes differ for
+  each site, so a visitor cannot be matched between two of them. The deployment still handles those
+  visitors' questions, so agree that in writing with each organisation.
+- **Warnings are not sent.** Check `list` or `usage`, and tell a site when it is nearly used up.
+- **Moving on.** When a site has its own key, it runs its own endpoint and changes the `endpoint`
+  address on its pages.
 
 ## Before you rely on it
 

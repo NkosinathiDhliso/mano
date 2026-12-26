@@ -37,7 +37,7 @@ and no licence has been chosen yet.
 Install a tagged version from this repository:
 
 ```bash
-npm install github:NkosinathiDhliso/mano#v0.3.0
+npm install github:NkosinathiDhliso/mano#v0.4.0
 ```
 
 The package is TypeScript source, so your bundler has to compile it. In Next.js, add
@@ -207,6 +207,9 @@ createManoHandler({
 - **If the store cannot be reached, questions are refused**, not answered uncounted.
 - **Azure.** Use `azureStore` with a Blob Storage container, and `azureVisitorAddress`. A ready-made
   Azure Functions app is in [`azure/`](azure/README.md).
+- **Several sites on one key.** `createManoProgramme` gives each approved site its own allowance under
+  one total. The Azure app uses it for its [starter programme](azure/README.md#starter-programme).
+- **An endpoint on another address.** Wrap the handler in `withCors(handler, ['https://example.org'])`.
 - **Other hosts.** A store is two functions, `get` and `set`. `set` must write only when the stored
   tag has not changed. See `ManoStore`.
 - **Visitor addresses** are never stored. A code that changes every day is kept instead, and

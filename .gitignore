@@ -2,6 +2,8 @@ node_modules/
 dist/
 .test/
 .azure-build/
+.tools/
+mano-usage.html
 *.tsbuildinfo
 *.log
 .DS_Store

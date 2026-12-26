@@ -19,6 +19,8 @@ export type IndexOptions = {
   maxPages?: number;
   /** Upper bound on characters kept across all pages. */
   maxChars?: number;
+  /** Ignore pages that redirect to another host. Moving to or from www is allowed. */
+  sameHost?: boolean;
   /** CSS selector for the part of each page that holds its content. */
   contentSelector?: string;
 };
@@ -180,17 +182,20 @@ export function extractPage(html: string, path: string, contentSelector = 'main'
   return { path, title, sections: extractSections([root, ...streamed]) };
 }
 
-async function getText(url: string): Promise<string | null> {
+const bareHost = (url: string) => new URL(url).host.replace(/^www\./, '');
+
+async function getText(url: string, sameHost = false): Promise<string | null> {
   try {
-    const res = await fetch(url, { headers: { 'user-agent': 'mano-indexer' }, redirect: 'follow' });
+    const res = await fetch(url, { headers: { 'user-agent': 'mano-indexer' }, redirect: 'follow', signal: AbortSignal.timeout(15_000) });
+    if (sameHost && bareHost(res.url) !== bareHost(url)) return null;
     return res.ok ? await res.text() : null;
   } catch {
     return null;
   }
 }
 
-async function sitemapPaths(origin: string, sitemap: string): Promise<string[]> {
-  const xml = await getText(new URL(sitemap, origin).href);
+async function sitemapPaths(origin: string, sitemap: string, sameHost?: boolean): Promise<string[]> {
+  const xml = await getText(new URL(sitemap, origin).href, sameHost);
   if (!xml) return [];
   const paths = new Set<string>();
   for (const m of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)) {
@@ -204,14 +209,14 @@ async function sitemapPaths(origin: string, sitemap: string): Promise<string[]> 
 }
 
 export async function indexSite(options: IndexOptions): Promise<ManoPage[]> {
-  const { origin, sitemap = '/sitemap.xml', maxPages = 40, maxChars = 120_000, contentSelector } = options;
-  let paths = options.paths ?? (await sitemapPaths(origin, sitemap));
+  const { origin, sitemap = '/sitemap.xml', maxPages = 40, maxChars = 120_000, contentSelector, sameHost } = options;
+  let paths = options.paths ?? (await sitemapPaths(origin, sitemap, sameHost));
   if (paths.length === 0) paths = ['/'];
   paths = paths.slice(0, maxPages);
 
   const fetched = await Promise.all(
     paths.map(async (path) => {
-      const html = await getText(new URL(path, origin).href);
+      const html = await getText(new URL(path, origin).href, sameHost);
       return html ? extractPage(html, path, contentSelector) : null;
     }),
   );

@@ -30,6 +30,14 @@ export function memoryStore(): ManoStore {
   };
 }
 
+/** A store that keeps everything under a prefix. */
+export function within(store: ManoStore, prefix: string): ManoStore {
+  return {
+    get: (key) => store.get(`${prefix}/${key}`),
+    set: (key, value, tag) => store.set(`${prefix}/${key}`, value, tag),
+  };
+}
+
 /** The parts of a @netlify/blobs store this uses, so the library does not depend on it. */
 type BlobsStore = {
   getWithMetadata(key: string, options: { type: 'json' }): Promise<{ data: unknown; etag?: string } | null>;

@@ -25,6 +25,25 @@ export function fromThisSite(req: Request, allowed: string[] = []): boolean {
   }
 }
 
+/** Answer browsers calling from the listed origins, for an endpoint on a different address from the site. */
+export function withCors(handler: (req: Request) => Promise<Response>, origins: string[]) {
+  return async (req: Request): Promise<Response> => {
+    const origin = req.headers.get('origin');
+    const allowed = origin !== null && origins.includes(origin);
+    const res = req.method === 'OPTIONS' ? new Response(null, { status: 204 }) : await handler(req);
+    res.headers.set('vary', 'Origin');
+    if (allowed) {
+      res.headers.set('access-control-allow-origin', origin);
+      if (req.method === 'OPTIONS') {
+        res.headers.set('access-control-allow-methods', 'GET, POST');
+        res.headers.set('access-control-allow-headers', 'content-type');
+        res.headers.set('access-control-max-age', '3600');
+      }
+    }
+    return res;
+  };
+}
+
 /** Ask Cloudflare whether a check was passed. Each token works once. */
 export async function passed(secret: string, token: string, address: string): Promise<boolean> {
   try {
