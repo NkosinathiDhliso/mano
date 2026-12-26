@@ -4,14 +4,23 @@
   "private": true,
   "description": "Mano mode: a switch that hides a website and answers visitors' questions from its own published pages.",
   "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NkosinathiDhliso/mano.git"
+  },
   "sideEffects": [
     "*.css"
+  ],
+  "files": [
+    "src",
+    "dist"
   ],
   "exports": {
     "./server": "./src/server/index.ts",
     "./react": "./src/react/index.ts"
   },
   "scripts": {
+    "typecheck": "tsc --noEmit",
     "build:element": "esbuild src/element/index.ts --bundle --format=iife --minify --target=es2020 --loader:.css=text --loader:.module.css=text --outfile=dist/mano.js"
   },
   "dependencies": {
@@ -23,6 +32,11 @@
     "react-dom": ">=18"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "@types/node": "^22.9.0",
+    "@types/react": "^19.0.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.6.3"
   }
 }

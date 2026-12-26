@@ -6,7 +6,7 @@ the section it came from.
 
 The aim is less cognitive load: people ask for what they need instead of hunting through pages.
 
-**Status:** early. It runs on rulerev.com and lives in this repository. It is not published to npm
+**Status:** early. It runs on rulerev.com. It is not published to npm
 and no licence has been chosen yet.
 
 ## How it works
@@ -33,6 +33,15 @@ and no licence has been chosen yet.
    their own device: the details are not sent to the endpoint or the AI.
 
 ## Setting it up
+
+Install a tagged version from this repository:
+
+```bash
+npm install github:NkosinathiDhliso/mano#v0.1.0
+```
+
+The package is TypeScript source, so your bundler has to compile it. In Next.js, add
+`transpilePackages: ['@rulerev/mano']` to the config.
 
 ### 1. The endpoint
 
@@ -96,7 +105,7 @@ import { ManoProvider, ManoSite, ManoToggle, Mano } from '@rulerev/mano/react';
 ### 3. The interface (any other site)
 
 For sites that do not use React: WordPress, plain HTML, Vue, anything. Build the file with
-`npm run build:element -w @rulerev/mano`, put `packages/mano/dist/mano.js` on the site, then add
+`npm install` and `npm run build:element`, put `dist/mano.js` on the site, then add
 one script and two elements to every page:
 
 ```html
